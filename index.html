@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CoGeFlow — Coupled Contact and Geometry Estimation for Dexterous Retargeting</title>
+  <meta name="description" content="CoGeFlow jointly refines dense visual hand contact and object pose from monocular video with two coupled flows, and uses the refined interaction references for dexterous robot retargeting.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231c5cab'/%3E%3Cpath d='M9 10h14M9 16h14M9 22h8' stroke='%23fff' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="canonical" href="https://cogeflow.github.io/">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav class="nav"><a class="brand" href="#top">CoGeFlow</a>
+  <div class="links"><a href="#method">Method</a><a href="#demo">Interactive demo</a><a href="#recordings">Our recordings</a><a href="#results">Results</a><a href="#simulation">Simulation</a><a href="#robot">Real robot</a><a href="#citation">Citation</a></div></nav>
+
+<header id="top" class="hero">
+  <div class="wrap">
+    <h1>CoGeFlow: Coupled Contact and Geometry Estimation for Dexterous Retargeting</h1>
+    <div class="authors" aria-label="Authors">
+      <span>Zheng Zhang<sup>1,2,*</sup></span>
+      <span>Dayong Fang<sup>1,*</sup></span>
+      <span>Yu Hong<sup>1,2</sup></span>
+      <span>Kaiyu He<sup>1</sup></span>
+      <span>Tian Liao<sup>1</sup></span>
+      <span>Hao Li<sup>5</sup></span>
+      <span>Chenchi Luo<sup>6</sup></span>
+      <span>Jian Zhang<sup>3</sup></span>
+      <span>Zhenjie Yang<sup>4,†</sup></span>
+      <span>Junchi Yan<sup>1,2,†</sup></span>
+    </div>
+    <div class="institutions" aria-label="Affiliations">
+      <span><sup>1</sup>Shanghai Jiaotong University</span>
+      <span><sup>2</sup>Shanghai Innovation Institute</span>
+      <span><sup>3</sup>Inspire Robots</span>
+      <span><sup>4</sup>The University of Hong Kong</span>
+      <span><sup>5</sup>Vanderbilt University</span>
+      <span><sup>6</sup>China Mobile Communications Company Limited Research Institute</span>
+    </div>
+    <p class="contributions">* Equal contribution and shared first authorship &nbsp; · &nbsp; † Corresponding authors</p>
+    <p class="lede">Dense visual hand contact and object pose are refined <em>together</em> from monocular video: the current object surface gives contact its spatial context, and vertex-aligned contact corrects object placement. The refined interaction then drives grasp selection and trajectory optimization on a dexterous robot hand.</p>
+    <div class="buttons">
+      <a class="btn primary" href="assets/CoGeFlow.pdf">Paper (PDF)</a>
+      <a class="btn" href="#demo">Interactive 4D demo</a>
+      <a class="btn" href="#robot">Robot videos</a>
+      <a class="btn" href="https://github.com/FangDayong/CoGeFlow">Code · access required</a>
+    </div>
+    <figure class="teaser"><img src="assets/img/teaser_paper.png" alt="Teaser: a human video provides a contact teacher and a geometry teacher; fixing one and refining the other propagates errors, CoGeFlow keeps both revisable; the refined teachers drive robot transfer">
+      <figcaption><strong>Human video as a contact and geometry teacher for robots.</strong> A monocular clip provides two teachers that are never observed directly: where the hand touches, and where the hand sits relative to the object. Refining geometry under frozen contact (HACO + pose optimisation) or deriving contact from fixed geometry (CHOIR + 10 mm rule) lets the errors of one teacher propagate into the other. CoGeFlow keeps both revisable and lets each correct the other; on 30 simulation tasks the refined teachers lift success from 23.3 % to 70.0 %, next to 73.3 % with ground-truth teachers.</figcaption></figure>
+  </div>
+</header>
+
+<main class="wrap">
+<section id="abstract" class="section">
+  <h2>Abstract</h2>
+  <p>Transferring manipulation from monocular video to robots requires estimating both contact and hand–object geometry. Estimating contact independently of geometry can lead to false positives, while centimeter-level pose errors make geometry-derived contact unreliable. Cascaded refinement can propagate these errors by treating one estimate as fixed when refining the other. Based on these observations, we present CoGeFlow, a dual-branch conditional flow-matching framework that jointly refines dense hand contact, predicted from appearance, and wrist-relative object pose. At every integration step, the contact update conditions on the current object surface and the pose update conditions on the current contact estimate, so each can correct the other. The refined contact and pose then drive contact-guided grasp selection and physics-based trajectory optimization for open-loop robot execution. On the out-of-domain benchmarks TACO and OakInk2, CoGeFlow improves dense contact estimation and contact-region surface alignment while achieving competitive or lower object placement error than geometry-based and cascaded baselines. Across 30 simulation tasks, joint references reach a 70.0% task success rate, outperforming coarse inputs (23.3%) and independently trained geometry and contact models (30.0%) on the same backend as well as the strongest external baseline (43.3%), while achieving an 85.7% trial success rate across nine real-robot tasks.</p>
+</section>
+
+<section id="method" class="section">
+  <h2>Method</h2>
+  <div class="cols">
+    <div>
+      <h3>A revisable contact state</h3>
+      <p>Contact lives on 424 palmar MANO vertices and keeps its own appearance conditioning and supervision, so a false positive can be revised instead of being enforced on the geometry.</p>
+    </div>
+    <div>
+      <h3>Pose relative to a fixed hand</h3>
+      <p>Only the object's six-degree-of-freedom pose relative to the wrist is updated. Hand articulation, shape, wrist trajectory, object mesh and scale stay at their initial estimates.</p>
+    </div>
+    <div>
+      <h3>Two coupled flows</h3>
+      <p>Conditional flow matching refines both states from coarse estimates. At every step the two branches exchange hidden features, so each update is conditioned on the other's current state.</p>
+    </div>
+  </div>
+  <figure><img src="assets/img/overview.png" alt="Method overview: state-aware tokenization, four coupled DiT blocks, contact velocity and Procrustes pose heads, and eight Euler updates">
+    <figcaption><strong>Joint revision of contact and object pose.</strong> HACO initializes contact. Fused DINOv3 and HaMeR image features are computed once; PointNeXt-S re-encodes the current hand–object point cloud at each step. Four coupled DiT blocks exchange contact and geometry features through bidirectional attention. The contact head predicts a velocity; the pose head predicts anchor offsets and confidence weights, uses weighted Procrustes to estimate a pose endpoint, and converts that endpoint to a velocity. Eight Euler steps update both states and rebuild their tokens. Hand articulation, shape and wrist trajectory, object mesh and scale stay fixed. Refined contact and pose guide grasp selection and physics-based trajectory optimization for open-loop robot execution.</figcaption></figure>
+</section>
+
+<section id="demo" class="section">
+  <h2>Interactive 4D demo</h2>
+  <p class="intro">Ten out-of-domain clips from TACO and OakInk2. The RGB input, the coarse estimate (HACO contact on the initial object pose), the CoGeFlow refinement and the dataset ground truth share one timeline and one camera; drag any 3D view and the others follow. Colour the hand by predicted contact probability, by ground-truth contact, or by error type. <a href="viewer/" target="_blank" rel="noopener">Open the viewer in its own tab ↗</a></p>
+  <div class="frame-wrap"><iframe src="viewer/index.html" title="CoGeFlow interactive 4D viewer" loading="lazy" allow="autoplay; fullscreen"></iframe></div>
+  <p class="note">Clips are loaded on demand (3–6 MB each). The full 200-clip observatory with ICP diagnostics is available on request.</p>
+</section>
+
+<section id="recordings" class="section">
+  <h2>Our recordings: 4D contact and geometry</h2>
+  <p class="intro">Four videos we recorded ourselves, processed by the same pipeline as the robot demonstrations below. Pick a clip on the left; the RGB input, the coarse estimate (HACO contact on the silhouette-tracked object) and CoGeFlow share one timeline, and the linked 3D cameras follow the hand. Grey objects are the rest of the scene (box, receiving cup, pen holder, whiteboard) from their silhouette tracks. These recordings have no ground truth. Switch between the hand–object gap and predicted contact probability to inspect the interaction. <a href="viewer/index.html?set=self" target="_blank" rel="noopener">Open our recordings in a separate tab ↗</a></p>
+  <div class="frame-wrap"><iframe src="viewer/index.html?set=self" title="CoGeFlow 4D viewer: our recordings" loading="lazy" allow="autoplay; fullscreen"></iframe></div>
+</section>
+
+<section id="results" class="section">
+  <h2>Results</h2>
+  <p class="intro">CoGeFlow and HACO (ours) are trained on 871 clips (51,811 frames) from DexYCB, ARCTIC, H2O, HOI4D and HOT3D. All perception comparisons use the same 100 uniformly sampled clips per test dataset, evaluated out of domain with equal weight per clip. Model selection uses source validation data with no sequence overlap. Bold numbers mark the best value per block, excluding ground truth.</p>
+  <h3>Contact estimation</h3>
+  <div class="tables">
+    <figure class="table"><figcaption>OakInk2 · contact (%, higher is better)</figcaption>
+      <table id="contact-oakink2" data-paper-table="tab:contact_ood"><thead><tr><th>Method</th><th>R-F1</th><th>V-F1</th><th>V-P</th><th>V-AUROC</th><th>V-IoU</th><th>V-AP</th></tr></thead><tbody>
+      <tr><td>HACO (ours)</td><td>46.23</td><td>51.91</td><td>43.36</td><td>88.26</td><td>35.58</td><td>38.98</td></tr>
+      <tr><td>EgoTac</td><td>55.12</td><td>45.01</td><td>44.39</td><td>87.73</td><td>30.84</td><td>48.44</td></tr>
+      <tr><td>Do as I Do<sup>g</sup></td><td>42.64</td><td>32.78</td><td>34.55</td><td>67.69</td><td>20.32</td><td>24.09</td></tr>
+      <tr><td>CHOIR<sup>g</sup></td><td>54.43</td><td>35.66</td><td>37.50</td><td>83.68</td><td>23.36</td><td>37.19</td></tr>
+      <tr><td>ContactPrompt</td><td><b>70.45</b></td><td>54.38</td><td><b>45.64</b></td><td>88.32</td><td>37.41</td><td>48.74</td></tr>
+      <tr><td>ASTRA</td><td>65.47</td><td>52.35</td><td>44.36</td><td>85.67</td><td>36.68</td><td>44.54</td></tr>
+      <tr class="ours"><td><b>CoGeFlow</b></td><td>69.39</td><td><b>55.44</b></td><td>44.77</td><td><b>92.04</b></td><td><b>39.22</b></td><td><b>57.79</b></td></tr>
+      </tbody></table></figure>
+    <figure class="table"><figcaption>TACO · contact (%, higher is better)</figcaption>
+      <table id="contact-taco" data-paper-table="tab:contact_ood"><thead><tr><th>Method</th><th>R-F1</th><th>V-F1</th><th>V-P</th><th>V-AUROC</th><th>V-IoU</th><th>V-AP</th></tr></thead><tbody>
+      <tr><td>HACO (ours)</td><td>50.21</td><td>40.07</td><td>34.18</td><td>74.28</td><td>26.34</td><td>32.63</td></tr>
+      <tr><td>Do as I Do<sup>g</sup></td><td>45.09</td><td>38.63</td><td>38.36</td><td>78.22</td><td>29.62</td><td>40.22</td></tr>
+      <tr><td>CHOIR<sup>g</sup></td><td>65.18</td><td>49.87</td><td>45.67</td><td>84.37</td><td>34.52</td><td>46.19</td></tr>
+      <tr><td>ContactPrompt</td><td>72.64</td><td>53.28</td><td>44.31</td><td>89.22</td><td>37.23</td><td>47.54</td></tr>
+      <tr><td>ASTRA</td><td>68.23</td><td>50.45</td><td>45.34</td><td>88.56</td><td>38.14</td><td>43.22</td></tr>
+      <tr class="ours"><td><b>CoGeFlow</b></td><td><b>72.71</b></td><td><b>62.08</b></td><td><b>59.08</b></td><td><b>89.65</b></td><td><b>45.64</b></td><td><b>64.63</b></td></tr>
+      </tbody></table></figure>
+  </div>
+  <p class="note">R/V: 20 hand regions / 424 palmar vertices. <sup>g</sup>: contact derived from reconstructed geometry with a 10 mm threshold. HACO (ours) is retrained on the same five source datasets. HACO, EgoTac and CoGeFlow use 10 mm GT labels and the fixed 0.52 binary threshold, without test tuning. EgoTac was trained on TACO and is evaluated only on OakInk2.</p>
+  <p class="note">CoGeFlow leads vertex F1, IoU, AUROC and AP on both datasets, and all reported metrics on TACO. ContactPrompt has higher region F1 and vertex precision on OakInk2.</p>
+  <h3>Object placement and interaction geometry</h3>
+  <div class="tables">
+    <figure class="table"><figcaption>OakInk2 · geometry (lower is better)</figcaption>
+      <table id="geometry-oakink2" data-paper-table="tab:geometry_pending"><thead><tr><th>Method</th><th>CD<sub>h</sub> (cm)</th><th>Pen. (mm)</th><th>Gap (mm)</th></tr></thead><tbody>
+      <tr><td>Coarse geometry</td><td>8.74</td><td><b>2.24</b></td><td>42.90</td></tr>
+      <tr><td>Do as I Do</td><td>5.43</td><td>5.21</td><td>20.32</td></tr>
+      <tr><td>CHOIR</td><td>5.51</td><td>3.42</td><td>17.16</td></tr>
+      <tr><td>HACO + PoseOpt</td><td>6.37</td><td>3.20</td><td>21.87</td></tr>
+      <tr class="ours"><td><b>CoGeFlow</b></td><td><b>4.64</b></td><td>3.57</td><td><b>12.11</b></td></tr>
+      </tbody></table></figure>
+    <figure class="table"><figcaption>TACO · geometry (lower is better)</figcaption>
+      <table id="geometry-taco" data-paper-table="tab:geometry_pending"><thead><tr><th>Method</th><th>CD<sub>h</sub> (cm)</th><th>Pen. (mm)</th><th>Gap (mm)</th></tr></thead><tbody>
+      <tr><td>Coarse geometry</td><td>9.78</td><td><b>3.64</b></td><td>39.82</td></tr>
+      <tr><td>Do as I Do</td><td>4.98</td><td>6.47</td><td>18.96</td></tr>
+      <tr><td>CHOIR</td><td><b>4.02</b></td><td>5.21</td><td>12.27</td></tr>
+      <tr><td>HACO + PoseOpt</td><td>6.68</td><td>4.58</td><td>18.76</td></tr>
+      <tr class="ours"><td><b>CoGeFlow</b></td><td>4.14</td><td>4.57</td><td><b>11.03</b></td></tr>
+      </tbody></table></figure>
+  </div>
+  <p class="note">CD<sub>h</sub>: object Chamfer distance after subtracting the corresponding wrist positions, preserving relative placement and scale without further alignment. Pen.: mean maximum penetration depth per frame. Gap: surface distance at GT-contacting hand vertices. Clips receive equal weight. Coarse geometry has low penetration but a large gap, indicating separation from the hand.</p>
+  <p class="note">CHOIR uses our coarse geometry. HACO + PoseOpt adapts CHOIR's sequence optimizer with fixed HACO contact, running 800 Adam steps from coarse geometry to refine finger articulation and object pose while fixing the hand-root trajectory, hand shape, object mesh and scale. The paper uses annotated SAM 3 masks for this geometry evaluation; 3D and contact ground truth are used only for scoring. CoGeFlow obtains test-time masks from SAM 3 applied to RGB video.</p>
+  <h3>Why coupling helps</h3>
+  <div class="tables">
+    <figure class="table wide"><figcaption>Single-task vs. joint refinement · matched training budget</figcaption>
+      <table id="coupling" data-paper-table="tab:coupling_pending"><thead><tr><th>Variant</th><th colspan="3">OakInk2</th><th colspan="3">TACO</th></tr><tr><th></th><th>V-F1 ↑</th><th>CD<sub>h</sub> ↓</th><th>Gap ↓</th><th>V-F1 ↑</th><th>CD<sub>h</sub> ↓</th><th>Gap ↓</th></tr></thead><tbody>
+      <tr><td>Contact only</td><td>52.25</td><td>—</td><td>—</td><td>52.86</td><td>—</td><td>—</td></tr>
+      <tr><td>Geometry only</td><td>37.33</td><td>5.68</td><td>19.38</td><td>42.41</td><td>4.36</td><td>18.24</td></tr>
+      <tr class="ours"><td><b>CoGeFlow</b> (joint)</td><td><b>55.44</b></td><td><b>4.64</b></td><td><b>12.11</b></td><td><b>62.08</b></td><td><b>4.14</b></td><td><b>11.03</b></td></tr>
+      </tbody></table></figure>
+  </div>
+  <p class="note">V-F1: 424-vertex contact F1 (%); CD<sub>h</sub>: cm; Gap: mm; —: unavailable. Geometry-only contact is distance-derived. Single-task and distance-gated ablations are retrained from scratch with matched data, schedule, checkpoint step and evaluator. Main results use seed 1; paired 95% confidence intervals use 2,000 clip-bootstrap resamples.</p>
+  <p>Joint refinement improves V-F1 over contact-only prediction by 3.19 points on OakInk2 and 9.22 on TACO, and reduces CD<sub>h</sub> over geometry-only refinement by 1.04 and 0.22 cm. On the 200 test clips, empty-frame accuracy rises by 23.55 points [17.36, 29.96] over the matched contact-only model.</p>
+  <p><strong>Information exchange.</strong> Against a separately retrained joint control (seed 2), cutting contact → geometry increases pooled CD<sub>h</sub> from 4.41 to 6.50 cm. Cutting geometry → contact reduces OakInk2/TACO V-F1 from 55.85/61.99 to 51.89/57.48.</p>
+  <p><strong>Distance gating.</strong> 19.7% of contact frames have minimum palmar coarse distance above 30 mm, so hard gating can remove true contacts. Against source-validated soft gates, CoGeFlow retains 200-clip V-F1 gains of 3.69 [2.74, 4.65] and 3.83 [3.23, 4.51] points for seeds 1 and 2. It also retains an aggregate V-F1 advantage over oracle test-selected gates.</p>
+  <figure><img src="assets/img/qualitative.png" alt="Contact maps and hand–object geometry for knife, bowl, spatula, mug and eraser interactions">
+    <figcaption><strong>Qualitative contact and geometry refinement.</strong> Five out-of-domain interactions: knife, bowl, spatula, mug and eraser. Contact maps compare GT, HACO, CHOIR and CoGeFlow; hand–object configurations compare GT, HACO-guided pose optimization, CHOIR and CoGeFlow. Red indicates contact; blue and gold indicate the hand and object.</figcaption></figure>
+</section>
+
+<section id="simulation" class="section">
+  <h2>Dexterous retargeting in simulation</h2>
+  <p class="intro">Thirty tasks from TACO and OakInk2, with identical optimization budgets across methods and inputs. Each method performs one planning run per task and executes the resulting trajectory when planning succeeds. SR is the percentage of all 30 tasks solved under task-specific completion criteria; planning failures and invalid trajectories count as unsolved.</p>
+  <div class="tables">
+    <figure class="table"><figcaption>Simulation evaluation across 30 tasks · shared evaluator</figcaption>
+      <table id="simulation-comparison" data-paper-table="tab:simulation_pending"><thead><tr><th>Method</th><th>SR (%) ↑</th><th>E<sub>p</sub> (cm) ↓</th><th>E<sub>R</sub> (°) ↓</th><th>C-F1 (%) ↑</th></tr></thead><tbody>
+      <tr><td>Do as I Do</td><td>43.3</td><td>5.86</td><td>27.9</td><td>34.5</td></tr>
+      <tr><td>C2Dex</td><td>33.3</td><td>7.06</td><td>21.1</td><td>21.4</td></tr>
+      <tr><td>CHOIR<sup>†</sup></td><td>33.3</td><td>4.32</td><td>20.9</td><td>52.6</td></tr>
+      <tr><td>HACO + PoseOpt<sup>†</sup></td><td>30.0</td><td>6.05</td><td>22.3</td><td>50.4</td></tr>
+      <tr><td>Single-task flows<sup>†</sup></td><td>30.0</td><td>6.25</td><td>21.4</td><td>48.6</td></tr>
+      <tr class="ours"><td><b>CoGeFlow</b><sup>†</sup></td><td><b>70.0</b></td><td><b>3.65</b></td><td><b>18.8</b></td><td><b>61.9</b></td></tr>
+      </tbody></table></figure>
+    <figure class="table"><figcaption>Fixed backend, substituted inputs · same 30 tasks and budgets</figcaption>
+      <table id="input-substitutions" data-paper-table="tab:retarget_input_pending"><thead><tr><th>Geometry</th><th>Contact</th><th>SR (%) ↑</th><th>E<sub>p</sub> (cm) ↓</th><th>E<sub>R</sub> (°) ↓</th><th>C-F1 (%) ↑</th></tr></thead><tbody>
+      <tr><td>G<sub>0</sub></td><td>—</td><td>20.0</td><td>5.44</td><td>19.3</td><td>43.3</td></tr>
+      <tr><td>G<sub>J</sub></td><td>—</td><td>53.3</td><td>4.54</td><td>21.0</td><td>47.6</td></tr>
+      <tr><td>G<sub>0</sub></td><td>C<sub>0</sub></td><td>23.3</td><td>5.84</td><td>22.7</td><td>40.5</td></tr>
+      <tr><td>G<sub>J</sub></td><td>C<sub>0</sub></td><td>56.7</td><td>4.03</td><td>20.3</td><td>52.7</td></tr>
+      <tr><td>G<sub>0</sub></td><td>C<sub>J</sub></td><td>53.3</td><td>4.31</td><td>19.6</td><td>58.8</td></tr>
+      <tr class="ours"><td>G<sub>J</sub></td><td>C<sub>J</sub></td><td><b>70.0</b></td><td><b>3.65</b></td><td><b>18.8</b></td><td><b>61.9</b></td></tr>
+      <tr class="ref"><td>G<sub>GT</sub></td><td>C<sub>GT</sub></td><td>73.3</td><td>0.83</td><td>11.3</td><td>73.0</td></tr>
+      </tbody></table></figure>
+  </div>
+  <p class="note"><sup>†</sup> Shared robot backend and optimization budgets. Single-task flows pairs independently trained geometry and contact models. G/C: geometry/contact; 0: coarse; J: joint-model output; GT: ground truth; —: no contact input.</p>
+  <p class="note">Position error, symmetry-aware rotation error and robot contact F1 use a common reference at matched timestamps. They average over valid rollouts (success, drop, path drift or held-pose error), first within each rollout and then equally across tasks. Collision and no-grasp cases are excluded from these metrics but remain in the SR denominator; the evaluated task subset may differ across methods.</p>
+  <p class="note">Each refined output raises success on its own; both together lift SR from 23.3% to 70.0% (21/30 tasks). Without contact input, coarse and joint geometry reach 20.0% and 53.3%. Ground-truth inputs reach 73.3%, one additional solved task.</p>
+  <figure class="half"><img src="assets/img/failure_analysis.png" alt="Task outcomes and tracking error under the seven fixed-backend input conditions">
+    <figcaption><strong>Task outcomes and tracking error under a fixed backend.</strong> (a) Solved tasks and the dominant failure of each unsolved task. Coarse inputs lose 12 tasks to path drift and 8 to drops; joint inputs leave 6 path-drift failures, 2 missed grasps and 1 collision. (b) Mean object position error over normalized task time for each condition's valid rollouts, excluding collision and no-grasp cases. Shading shows pointwise 95% confidence intervals from 1,000 task-bootstrap resamples.</figcaption></figure>
+
+  <h3 id="sim-videos">Human video &rarr; robot in simulation</h3>
+  <p class="intro">Each clip shows the source human video (left) and the physics rollout of the retargeted robot (right), frame-synchronised. Rollouts run at 60 Hz control and are shown in simulation time; the human video is slowed to match. Clips load and play when they scroll into view.</p>
+  <div class="segbar" id="sim-tabs" role="tablist" aria-label="Dataset"></div>
+  <div class="card-grid" id="sim-grid"></div>
+</section>
+
+<section id="robot" class="section">
+  <h2>Real-robot execution</h2>
+  <p class="intro">Nine real-robot tasks: two from OakInk2 (counted under pick-and-place), three from TACO and four self-recorded demonstrations. CHOIR, HACO + PoseOpt and CoGeFlow share SAM 3 masks, coarse initialization, demonstrations, hand-to-robot mapping, scene setups, robot backend and optimization budgets, while generating commands independently.</p>
+  <p>Each method runs seven independent planning-and-execution trials per task: 63 trials per method and 189 in total. Both planning and hardware failures count in the denominator. This trial success rate measures repeatability across planning runs and real-world setup variation.</p>
+  <div class="tables">
+    <figure class="table wide"><figcaption>Real-robot trial success rates (%, higher is better) · seven trials per task</figcaption>
+      <table id="hardware" data-paper-table="tab:hardware_pending"><thead><tr><th>Category</th><th>Tasks</th><th>Trials</th><th>CHOIR</th><th>HACO + PoseOpt</th><th>CoGeFlow</th></tr></thead><tbody>
+      <tr><td>Pick and place</td><td>3</td><td>21</td><td>71.4</td><td>47.6</td><td><b>95.2</b></td></tr>
+      <tr><td>Wiping</td><td>2</td><td>14</td><td>71.4</td><td>57.1</td><td><b>85.7</b></td></tr>
+      <tr><td>Pouring</td><td>3</td><td>21</td><td>61.9</td><td>38.1</td><td><b>85.7</b></td></tr>
+      <tr><td>Writing</td><td>1</td><td>7</td><td>14.3</td><td>0.0</td><td><b>57.1</b></td></tr>
+      <tr><td>Overall</td><td>9</td><td>63</td><td>61.9</td><td>41.3</td><td><b>85.7</b></td></tr>
+      </tbody></table></figure>
+  </div>
+  <p class="note">Overall: CoGeFlow 54/63 successful trials (85.7%), CHOIR 39/63 (61.9%), HACO + PoseOpt 26/63 (41.3%). Trials are counted separately, unlike the task success rate in the simulation tables.</p>
+  <h3>Human video | simulation | real robot</h3>
+  <p class="intro">Self-recorded demonstrations (left), the MuJoCo rollout of the retargeted robot in the real-robot-aligned scene (middle) and the real-robot execution (right). Each panel loops independently without frame synchronisation. All nine real-robot videos play at 3× speed.</p>
+  <div class="tri-list" id="robot-grid"></div>
+  <h3 id="robot-tasks">Real-robot tasks from OakInk2 and TACO</h3>
+  <div class="slot-grid" id="robot-slots"></div>
+</section>
+
+<section id="citation" class="section">
+  <h2>Citation</h2>
+  <pre><code>@unpublished{zhang2026cogeflow,
+  title  = {{CoGeFlow}: Coupled Contact and Geometry Estimation for Dexterous Retargeting},
+  author = {Zhang, Zheng and Fang, Dayong and Hong, Yu and He, Kaiyu and Liao, Tian and
+            Li, Hao and Luo, Chenchi and Zhang, Jian and Yang, Zhenjie and Yan, Junchi},
+  year   = {2026},
+  note   = {Preprint}
+}</code></pre>
+</section>
+</main>
+<footer class="foot"><div class="wrap">Datasets: TACO, OakInk2 (evaluation, out of domain); DexYCB, ARCTIC, H2O, HOI4D, HOT3D (training). The interactive viewer is built with Three.js.</div></footer>
+<script src="showcase-data.js"></script>
+<script src="main.js"></script>
+</body>
+</html>

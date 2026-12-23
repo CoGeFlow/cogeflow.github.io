@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CoGeFlow · 4D viewer</title>
+  <meta name="description" content="Synchronized RGB, coarse, CoGeFlow and ground-truth hand–object geometry with per-vertex contact, on out-of-domain TACO and OakInk2 clips.">
+  <link rel="stylesheet" href="viewer.css">
+</head>
+<body>
+<div class="app">
+  <aside class="side">
+    <div class="side-head"><span class="eyebrow">Out-of-domain clips</span><h1>CoGeFlow 4D viewer</h1>
+      <p>Same input, same timeline, same camera frame. Coarse estimates from HACO contact and the initial object pose; CoGeFlow refines contact and object pose jointly while the reconstructed hand stays fixed.</p></div>
+    <div id="clip-list" class="clip-list" role="list" aria-label="clips"></div>
+    <p class="side-foot">Metres, camera coordinates (X right, Y down, Z forward). GT contact: vertex distance &lt; 10 mm. Predicted contact: probability &gt; 0.52.</p>
+  </aside>
+  <main>
+    <header class="head">
+      <div><h2 id="clip-title">Loading…</h2><div id="clip-meta" class="meta">reading the clip catalog</div></div>
+      <div id="status" class="status" role="status" aria-live="polite">starting the 3D views…</div>
+    </header>
+    <section class="toolbar" aria-label="display settings">
+      <div class="segmented" role="group" aria-label="hand colouring"><button data-mode="pred" class="active">contact probability</button><button data-mode="gt">GT contact</button><button data-mode="error">errors</button><button data-mode="gap" hidden>hand–object gap</button></div>
+      <div id="legend" class="legend"></div>
+      <div class="toggles"><label><input type="checkbox" id="follow" checked>follow hand</label><label><input type="checkbox" id="transparent">transparent object</label><label><input type="checkbox" id="trail">object trajectory</label><label><input type="checkbox" id="gt-left">GT left hand</label><button id="reset-view" class="quiet">reset view</button></div>
+    </section>
+    <section class="grid" aria-label="synchronized views">
+      <article class="card"><div class="card-head"><span class="num">A</span><h3>RGB input</h3><span class="note">monocular video</span></div><div class="viewport"><video id="rgb-video" muted playsinline loop preload="auto"></video></div><div class="card-foot"><span>drives the timeline</span><span></span></div></article>
+      <article class="card"><div class="card-head"><span class="num">B</span><h3>Coarse</h3><span class="note">HACO contact · initial pose</span></div><div id="view-coarse" class="viewport"></div><div class="card-foot"><span id="coarse-count">—</span><span id="coarse-f1">—</span></div></article>
+      <article class="card ours"><div class="card-head"><span class="num">C</span><h3>CoGeFlow</h3><span class="note">joint refinement · hand fixed</span></div><div id="view-tactflow" class="viewport"></div><div class="card-foot"><span id="tactflow-count">—</span><span id="tactflow-f1">—</span></div></article>
+      <article class="card"><div class="card-head"><span class="num">D</span><h3>Ground truth</h3><span class="note">dataset 4D annotation</span></div><div id="view-gt" class="viewport"><div class="na-msg">No ground truth exists for this recording.<br>Only the estimates are shown.</div></div><div class="card-foot"><span id="gt-count">—</span><span id="gt-f1">—</span></div></article>
+    </section>
+    <section class="transport" aria-label="playback">
+      <button id="play" class="play" aria-label="play" disabled>▶</button>
+      <input id="timeline" type="range" min="0" max="1" value="0" aria-label="frame" disabled>
+      <span id="time-label" class="mono">0.00 s · frame 0</span>
+      <select id="speed" aria-label="speed"><option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select>
+    </section>
+    <section class="chart-wrap"><div class="chart-head"><span>contact vertices per frame</span><span><span class="gt-key"><i class="k gt"></i>GT </span><i class="k coarse"></i>coarse <i class="k ours"></i>CoGeFlow</span></div><canvas id="chart" height="64" aria-label="contact count over time"></canvas></section>
+  </main>
+</div>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+<script type="module" src="./viewer.js"></script>
+</body>
+</html>
