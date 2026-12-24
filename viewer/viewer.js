@@ -210,9 +210,7 @@ async function loadClip(entry) {
   for (const v of viewers) { v.group.visible = false; v.render(); }
   $('play').disabled = true; $('timeline').disabled = true; renderList();
   $('clip-title').textContent = entry.object_name + ' — ' + entry.task; $('clip-meta').textContent = entry.ground_truth === false ? `Self-recorded · ${entry.frames} frames · no ground truth · ${(entry.model || '').replaceAll('TactFlow', 'CoGeFlow')}` : `${entry.dataset === 'OakInk2_1' ? 'OakInk2' : entry.dataset} · ${entry.id} · ${entry.frames} frames · out of domain`;
-  $('board-note').hidden = entry.id !== 'self_write';
-  $('show-board').checked = true;
-  $('show-board').disabled = true;
+  document.body.classList.toggle('marker-clip', entry.id === 'self_write');
   applyLabels(entry);
   setStatus(`loading ${entry.frames} frames (${((entry.bytes + (entry.reference_bytes || 0)) / 1048576).toFixed(1)} MB)…`);
   try {
@@ -224,10 +222,7 @@ async function loadClip(entry) {
     ]);
     if (ticket !== state.request) return;
     if (reference && reference.meta.frames !== data.meta.frames) throw Error('reference and prediction do not match');
-    if (board) {
-      attachBoard(data, board);
-      $('show-board').disabled = false;
-    }
+    if (board) attachBoard(data, board);
     state.data = data; state.reference = reference; state.frame = 0; pausedByUser = false;
     video.src = entry.rgb_url; video.load(); video.playbackRate = state.speed;
     for (const v of viewers) { v.group.visible = true; v.setClip(data); }
@@ -408,14 +403,6 @@ function updateMode(mode) {
 }
 
 function bindControls() {
-  $('show-board').addEventListener('change', event => {
-    const index = state.data?.boardIndex;
-    if (index === undefined) return;
-    for (const v of viewers) {
-      if (v.context?.[index]) v.context[index].visible = event.target.checked;
-    }
-    renderAll();
-  });
   document.querySelectorAll('[data-mode]').forEach(el => el.addEventListener('click', () => updateMode(el.dataset.mode)));
   $('transparent').addEventListener('change', () => { state.transparent = $('transparent').checked; for (const v of viewers) v.update(); });
   $('follow').addEventListener('change', () => { state.follow = $('follow').checked; resetView(); });

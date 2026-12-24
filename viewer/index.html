@@ -4,7 +4,7 @@
   <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <title>CoGeFlow · 4D viewer</title>
   <meta name="description" content="Synchronized RGB, coarse, CoGeFlow and ground-truth hand–object geometry with per-vertex contact, on out-of-domain TACO and OakInk2 clips.">
-  <link rel="stylesheet" href="viewer.css?v=marker-board-1">
+  <link rel="stylesheet" href="viewer.css?v=marker-board-2">
 </head>
 <body>
 <div class="app">
@@ -24,10 +24,6 @@
       <div id="legend" class="legend"></div>
       <div class="toggles"><label><input type="checkbox" id="follow" checked>follow hand</label><label><input type="checkbox" id="transparent">transparent object</label><label><input type="checkbox" id="trail">object trajectory</label><label><input type="checkbox" id="gt-left">GT left hand</label><button id="reset-view" class="quiet">reset view</button></div>
     </section>
-    <aside id="board-note" hidden>
-      <span><strong>Illustrative whiteboard.</strong> Both views use the same board motion, aligned to the CoGeFlow pen tip. Pen–board contact cannot be used to compare the methods.</span>
-      <label><input type="checkbox" id="show-board" checked> Show board</label>
-    </aside>
     <section class="grid" aria-label="synchronized views">
       <article class="card"><div class="card-head"><span class="num">A</span><h3>RGB input</h3><span class="note">monocular video</span></div><div class="viewport"><video id="rgb-video" muted playsinline loop preload="auto"></video></div><div class="card-foot"><span>drives the timeline</span><span></span></div></article>
       <article class="card"><div class="card-head"><span class="num">B</span><h3>Coarse</h3><span class="note">HACO contact · initial pose</span></div><div id="view-coarse" class="viewport"></div><div class="card-foot"><span id="coarse-count">—</span><span id="coarse-f1">—</span></div></article>
@@ -44,6 +40,6 @@
   </main>
 </div>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
-<script type="module" src="./viewer.js?v=marker-board-1"></script>
+<script type="module" src="./viewer.js?v=marker-board-2"></script>
 </body>
 </html>
