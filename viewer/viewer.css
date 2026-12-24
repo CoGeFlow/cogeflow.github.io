@@ -66,9 +66,13 @@ body.no-gt .grid > .card:last-child{display:none}
 .gradient.gap{background:linear-gradient(90deg,#334b67,#27a7ae,#dcc16c,#fc7545)}
 @media (max-width:1000px){.app{grid-template-columns:1fr;height:auto}.side{border-right:0;border-bottom:1px solid var(--line)}.clip-list{flex-direction:row;overflow-x:auto;padding:0 10px 10px}.clip{min-width:220px}.grid{grid-template-columns:repeat(2,1fr)}.viewport{min-height:200px}.status{max-width:100%;text-align:left}.head{flex-direction:column;align-items:flex-start}}
 
-.card-foot{column-gap:5px;flex-wrap:wrap}
-.card-head .note{line-height:1.3}
+/* Leave room for the CoGeFlow name without reducing the 3D viewport. */
+@media(min-width:1001px){
+  body:not(.no-gt) .card.ours .card-head{gap:4px}
+}
 @media(max-width:1000px){
+  .card-foot{column-gap:5px;flex-wrap:wrap}
+  .card-head .note{line-height:1.3}
   .app{grid-template-columns:minmax(0,1fr)}
   .side,.clip-list,.card,.toolbar,.transport,.chart-wrap,.chart-head,.grid,.head{min-width:0}
   .side-head p{margin:3px 0}
