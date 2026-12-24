@@ -21,6 +21,12 @@ main{display:flex;flex-direction:column;min-width:0;min-height:0;padding:12px 16
 .meta{color:var(--muted);font-size:12.5px}
 .status{font-size:12px;color:var(--muted);text-align:right;max-width:46%}
 .status.error{color:var(--warn)}
+#board-note:not([hidden]){display:flex;align-items:center;justify-content:space-between;gap:4px 16px;padding:7px 10px;background:var(--accent-soft);color:#294a71;border-left:3px solid var(--accent);font-size:12.5px;line-height:1.4}
+#board-note label{display:flex;align-items:center;gap:3px;white-space:nowrap;cursor:pointer}
+/* Keep both projections the same height when a Marker panel title wraps. */
+@media(max-width:1260px){#board-note:not([hidden]) + .grid .card-head{min-height:56px}}
+@media(max-width:1000px){#board-note:not([hidden]) + .grid>.card:first-child{grid-column:1/-1}}
+@media(max-width:600px){#board-note:not([hidden]){align-items:flex-start;flex-direction:column}}
 .toolbar{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
 .segmented{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden;background:var(--card)}
 .segmented button{border:0;background:transparent;padding:6px 12px;font:inherit;font-size:12.5px;color:var(--muted);cursor:pointer}
@@ -61,7 +67,7 @@ main{display:flex;flex-direction:column;min-width:0;min-height:0;padding:12px 16
 body.embed .app{grid-template-columns:1fr;min-height:0}
 body.embed .side{display:none}
 body.no-gt .grid{grid-template-columns:.8fr 1.1fr 1.1fr}
-body.no-gt #view-gt{display:none}
+body.no-gt #view-gt,body.no-gt .toggles label[hidden],body.no-gt .segmented button:disabled{display:none}
 body.no-gt .grid > .card:last-child{display:none}
 .gradient.gap{background:linear-gradient(90deg,#334b67,#27a7ae,#dcc16c,#fc7545)}
 @media (max-width:1000px){.app{grid-template-columns:1fr;height:auto}.side{border-right:0;border-bottom:1px solid var(--line)}.clip-list{flex-direction:row;overflow-x:auto;padding:0 10px 10px}.clip{min-width:220px}.grid{grid-template-columns:repeat(2,1fr)}.viewport{min-height:200px}.status{max-width:100%;text-align:left}.head{flex-direction:column;align-items:flex-start}}
@@ -102,7 +108,6 @@ body.no-gt .grid > .card:last-child{display:none}
   .viewport{min-height:168px}
   .segmented{flex-wrap:wrap;border-radius:10px}
   .segmented button{padding:6px 8px;font-size:11px}
-  body.no-gt .segmented button:disabled{display:none}
   body.no-gt .grid>.card:first-child{grid-column:1/-1}
   .transport{gap:8px}
   .transport input[type=range]{flex-basis:65%}

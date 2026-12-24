@@ -2,6 +2,7 @@
 // Reads the same packed clip data as the internal geometry observatory (geometry.bin.gz / reference.bin.gz / rgb.mp4).
 import * as THREE from 'three';
 import { OrbitControls } from './vendor/OrbitControls.js';
+import { loadBoard, attachBoard, boardMesh, boardLighting, frameWriting } from './whiteboard.js';
 
 const $ = id => document.getElementById(id);
 const state = {catalog:null, entry:null, data:null, reference:null, frame:0, mode:'pred', playing:false, speed:1, loading:false, request:0, trail:false, transparent:false, follow:true, followTargets:null, followSize:.3};
@@ -31,14 +32,21 @@ class Viewer {
       synchronizing = false; renderAll();
     });
     this.scene.add(new THREE.AmbientLight(0xffffff, 1.8));
-    const key = new THREE.DirectionalLight(0xdbeaff, 2.2); key.position.set(-1, -2, -3); this.scene.add(key);
+    const key = new THREE.DirectionalLight(0xdbeaff, 2.2); key.position.set(-1, -2, -3); this.scene.add(key); this.keyLight = key;
     const fill = new THREE.DirectionalLight(0xffe2c4, 1.0); fill.position.set(2, 1, 2); this.scene.add(fill);
     this.group = new THREE.Group(); this.scene.add(this.group);
     new ResizeObserver(() => this.resize()).observe(this.el); this.resize();
   }
   resize() { const w = this.el.clientWidth, h = this.el.clientHeight; if (!w || !h) return; this.renderer.setSize(w, h, false); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); this.render(); }
   render() { this.renderer.render(this.scene, this.camera); }
-  dispose() { for (const obj of [...this.group.children]) { this.group.remove(obj); obj.geometry?.dispose(); if (Array.isArray(obj.material)) obj.material.forEach(x => x.dispose()); else obj.material?.dispose(); } }
+  dispose() {
+    this.group.traverse(obj => {
+      obj.geometry?.dispose();
+      if (Array.isArray(obj.material)) obj.material.forEach(m => m.dispose());
+      else obj.material?.dispose();
+    });
+    this.group.clear();
+  }
   setClip(data) {
     this.dispose(); const a = data.a;
     this.handGeometry = new THREE.BufferGeometry();
@@ -58,12 +66,13 @@ class Viewer {
     const trail = new THREE.BufferGeometry(); trail.setAttribute('position', new THREE.BufferAttribute(new Float32Array(data.meta.frames * 3), 3));
     this.trailMesh = new THREE.Line(trail, new THREE.LineBasicMaterial({color: this.method === 1 ? '#1c5cab' : '#7d9bb4', transparent:true, opacity:.6}));
     this.trailMesh.frustumCulled = false; this.group.add(this.trailMesh);
-    // scene context (our recordings): static / tracked objects in a neutral colour, same poses in every view
-    this.context = (data.meta.context || []).map(o => {
+    // Both panels use the same scene geometry, including the illustrative Marker board.
+    boardLighting(this, data.boardIndex !== undefined);
+    this.context = (data.meta.context || []).map((o, index) => {
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.BufferAttribute(a.ctx_vertices.slice(o.vertex_start * 3, (o.vertex_start + o.vertex_count) * 3), 3));
       g.setIndex(new THREE.BufferAttribute(a.ctx_faces.slice(o.face_start * 3, (o.face_start + o.face_count) * 3), 1)); g.computeVertexNormals();
-      const mesh = new THREE.Mesh(g, new THREE.MeshStandardMaterial({color:'#c3c8cf', roughness:.75, metalness:0, side:THREE.DoubleSide, transparent:true, opacity:.7, depthWrite:false}));
+      const mesh = index === data.boardIndex ? boardMesh(g) : new THREE.Mesh(g, new THREE.MeshStandardMaterial({color:'#c3c8cf', roughness:.75, metalness:0, side:THREE.DoubleSide, transparent:true, opacity:.7, depthWrite:false}));
       mesh.matrixAutoUpdate = false; mesh.frustumCulled = false; this.group.add(mesh); return mesh;
     });
     this.update();
@@ -201,16 +210,28 @@ async function loadClip(entry) {
   for (const v of viewers) { v.group.visible = false; v.render(); }
   $('play').disabled = true; $('timeline').disabled = true; renderList();
   $('clip-title').textContent = entry.object_name + ' — ' + entry.task; $('clip-meta').textContent = entry.ground_truth === false ? `Self-recorded · ${entry.frames} frames · no ground truth · ${(entry.model || '').replaceAll('TactFlow', 'CoGeFlow')}` : `${entry.dataset === 'OakInk2_1' ? 'OakInk2' : entry.dataset} · ${entry.id} · ${entry.frames} frames · out of domain`;
+  $('board-note').hidden = entry.id !== 'self_write';
+  $('show-board').checked = true;
+  $('show-board').disabled = true;
   applyLabels(entry);
   setStatus(`loading ${entry.frames} frames (${((entry.bytes + (entry.reference_bytes || 0)) / 1048576).toFixed(1)} MB)…`);
   try {
-    const [data, reference] = await Promise.all([decode(entry.url, controller.signal), entry.reference_url ? decode(entry.reference_url, controller.signal) : null]);
+    const {signal} = controller;
+    const [data, reference, board] = await Promise.all([
+      decode(entry.url, signal),
+      entry.reference_url ? decode(entry.reference_url, signal) : null,
+      entry.id === 'self_write' ? loadBoard(signal) : null
+    ]);
     if (ticket !== state.request) return;
     if (reference && reference.meta.frames !== data.meta.frames) throw Error('reference and prediction do not match');
+    if (board) {
+      attachBoard(data, board);
+      $('show-board').disabled = false;
+    }
     state.data = data; state.reference = reference; state.frame = 0; pausedByUser = false;
     video.src = entry.rgb_url; video.load(); video.playbackRate = state.speed;
     for (const v of viewers) { v.group.visible = true; v.setClip(data); }
-    state.followTargets = null; resetView(); $('timeline').max = data.meta.frames - 1; computeCurves(); setFrame(state.frame);
+    state.followTargets = null; state.followWidths = null; resetView(); $('timeline').max = data.meta.frames - 1; computeCurves(); setFrame(state.frame);
     $('play').disabled = false; $('timeline').disabled = false; state.loading = false;
     setStatus(`${entry.frames} frames loaded · drag to rotate, wheel to zoom, right-drag to pan · all 3D views move together`);
     syncPlayback();
@@ -256,6 +277,9 @@ function prepareFollow() {
   for (let f = 0; f < firstValid; f++) raw.copyWithin(f * 3, firstValid * 3, firstValid * 3 + 3);
   const half = Math.max(1, Math.round(m.fps * .25)), sm = new Float32Array(n * 3);
   for (let f = 0; f < n; f++) { let cnt = 0; for (let g = Math.max(0, f - half); g <= Math.min(n - 1, f + half); g++) { for (let d = 0; d < 3; d++) sm[f * 3 + d] += raw[g * 3 + d]; cnt++; } for (let d = 0; d < 3; d++) sm[f * 3 + d] /= cnt; }
+  if (state.data.boardIndex !== undefined) {
+    state.followWidths = frameWriting(state.data, sm);
+  }
   sizes.sort((x, y) => x - y); state.followTargets = sm; state.followSize = sizes.length ? sizes[Math.floor(sizes.length * .9)] : .3;
 }
 
@@ -267,10 +291,16 @@ function placeCameras(target, distance) {
 
 function resetView() {
   // follow mode (default): close-up on hand + object that moves with them; otherwise the whole scene over the whole clip.
-  if (!state.data) return; const aspect = Math.min(...viewers.map(v => v.camera.aspect)), fov = Math.tan(37 * Math.PI / 360);
+  if (!state.data) return;
+  // The hidden GT canvas can retain its previous layout and skew the Marker zoom.
+  const aspect = state.data.boardIndex === undefined
+    ? Math.min(...viewers.map(v => v.camera.aspect))
+    : Math.min(1, ...viewers.slice(0, 2).map(v => v.el.clientHeight ? v.el.clientWidth / v.el.clientHeight : 1));
+  const fov = Math.tan(37 * Math.PI / 360);
   if (state.follow) {
     if (!state.followTargets) prepareFollow();
-    const size = Math.min(.6, Math.max(.32, state.followSize * 2.2));     // view about 2x the hand: hand, held object and what it touches
+    const size = state.followWidths?.[state.frame] ?? Math.min(.6, Math.max(.32, state.followSize * 2.2));
+    state.followWidth = size;
     placeCameras(new THREE.Vector3().fromArray(state.followTargets, state.frame * 3), Math.max(size, size / aspect) / 2 / fov);
     return;
   }
@@ -283,8 +313,18 @@ function followFrame() {
   // keep the user's orbit / zoom, translate every camera with the smoothed hand centre
   if (!state.follow || !state.followTargets || !viewers.length) return;
   const t = new THREE.Vector3().fromArray(state.followTargets, state.frame * 3), d = t.clone().sub(viewers[0].controls.target);
-  if (d.lengthSq() === 0) return; synchronizing = true;
-  for (const v of viewers) { v.controls.target.add(d); v.camera.position.add(d); v.controls.update(); }
+  // The Marker framing widens on approach and withdrawal while preserving manual zoom.
+  const width = state.followWidths?.[state.frame] ?? state.followWidth;
+  const scale = width / state.followWidth;
+  if (d.lengthSq() === 0 && scale === 1) return;
+  state.followWidth = width;
+  synchronizing = true;
+  for (const v of viewers) {
+    v.controls.target.add(d);
+    v.camera.position.add(d);
+    if (scale !== 1) v.camera.position.sub(v.controls.target).multiplyScalar(scale).add(v.controls.target);
+    v.controls.update();
+  }
   synchronizing = false;
 }
 
@@ -368,6 +408,14 @@ function updateMode(mode) {
 }
 
 function bindControls() {
+  $('show-board').addEventListener('change', event => {
+    const index = state.data?.boardIndex;
+    if (index === undefined) return;
+    for (const v of viewers) {
+      if (v.context?.[index]) v.context[index].visible = event.target.checked;
+    }
+    renderAll();
+  });
   document.querySelectorAll('[data-mode]').forEach(el => el.addEventListener('click', () => updateMode(el.dataset.mode)));
   $('transparent').addEventListener('change', () => { state.transparent = $('transparent').checked; for (const v of viewers) v.update(); });
   $('follow').addEventListener('change', () => { state.follow = $('follow').checked; resetView(); });
@@ -393,8 +441,11 @@ async function boot() {
     const params = new URLSearchParams(document.documentElement.dataset.viewerQuery || location.search);
     if (params.get('embed') === '1') document.body.classList.add('embed');
     const catalogs = {self:'data/self/catalog.json'}, catalogUrl = catalogs[params.get('set')] || 'data/catalog.json';
-    if (params.get('set') === 'self') document.body.classList.add('no-gt');
-    if (params.get('set') === 'self') { const sh = document.querySelector('.side-head'); if (sh) { sh.querySelector('.eyebrow').textContent = 'Our recordings'; const p = sh.querySelector('p'); if (p) p.textContent = 'Four videos we recorded ourselves. Same input, same timeline, same camera frame; no ground truth exists, so only the estimates are shown. Grey objects are the rest of the scene.'; } }
+    if (params.get('set') === 'self') {
+      document.body.classList.add('no-gt');
+      document.querySelector('.side-foot').textContent = 'Metres, camera coordinates (X right, Y down, Z forward). Predicted contact: probability > 0.52.';
+    }
+    if (params.get('set') === 'self') { const sh = document.querySelector('.side-head'); if (sh) { sh.querySelector('.eyebrow').textContent = 'Our recordings'; const p = sh.querySelector('p'); if (p) p.textContent = 'Four self-recorded videos with synchronized RGB and 3D estimates. Both views share the same camera and scene objects. These recordings have no ground truth.'; } }
     const r = await fetch(catalogUrl); if (!r.ok) throw Error('clip catalog not found');
     state.catalog = await r.json(); renderList();
     const wanted = params.get('clip');
