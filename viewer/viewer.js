@@ -1,5 +1,5 @@
 // Interactive 4D viewer for the CoGeFlow project page: RGB | coarse (HACO contact + coarse pose) | CoGeFlow | ground truth.
-// Reads the same packed clip data as the internal geometry observatory (geometry.bin.gz / reference.bin.gz / rgb.mp4).
+// The method order is shared by the packed poses, the two prediction panels and the chart.
 import * as THREE from 'three';
 import { OrbitControls } from './vendor/OrbitControls.js';
 import { loadBoard, attachBoard, boardMesh, boardLighting, frameWriting } from './whiteboard.js';
@@ -7,7 +7,7 @@ import { loadBoard, attachBoard, boardMesh, boardLighting, frameWriting } from '
 const $ = id => document.getElementById(id);
 const state = {catalog:null, entry:null, data:null, reference:null, frame:0, mode:'pred', playing:false, speed:1, loading:false, request:0, trail:false, transparent:false, follow:true, followTargets:null, followSize:.3};
 const viewers = [];
-const METHOD = {coarse:0, tactflow:1};              // index into the packed rotations / centers / contact arrays
+const METHODS = ['coarse', 'cogeflow'];
 const colors = {neutral:'#aab4bf', negative:'#3e536a', positive:'#f4814d', tp:'#49c6a4', fp:'#ef8b4d', fn:'#a797f4'};
 const linear = hex => new THREE.Color(hex).toArray();
 const palette = Array.from({length:255}, (_, i) => {
@@ -80,14 +80,14 @@ class Viewer {
   update() {
     if (!state.data || !this.handMesh) return;
     const {meta:m, a} = state.data, n = m.frames, f = state.frame, k = this.method;
-    const tf = k === 1 && a.hand_rel_tf, rel = tf ? a.hand_rel_tf : a.hand_rel, st = tf ? m.hand_quantization_step_tf_m : m.hand_quantization_step_m;     // our recordings: CoGeFlow view has its own (processed) hand
-    const w = (tf ? a.wrist_tf : a.wrist).slice(f * 3, f * 3 + 3), hp = this.handGeometry.attributes.position.array, hc = this.handGeometry.attributes.color.array;
+    const refinedHand = k === 1 && !!a.cogeflow_hand_rel, rel = refinedHand ? a.cogeflow_hand_rel : a.hand_rel, st = refinedHand ? m.cogeflow_hand_quantization_step_m : m.hand_quantization_step_m;     // our recordings: CoGeFlow view has its own (processed) hand
+    const w = (refinedHand ? a.cogeflow_wrist : a.wrist).slice(f * 3, f * 3 + 3), hp = this.handGeometry.attributes.position.array, hc = this.handGeometry.attributes.color.array;
     for (let i = 0; i < 778; i++) {
       const at = (f * 778 + i) * 3;
       hp[i * 3] = w[0] + rel[at] * st; hp[i * 3 + 1] = w[1] + rel[at + 1] * st; hp[i * 3 + 2] = w[2] + rel[at + 2] * st;
       hc.set(colorValues.neutral, i * 3);
     }
-    const key = k === 0 ? 'coarse' : 's600';
+    const key = METHODS[k];
     const pred = a[key + '_contact'], prob = a[key + '_prob'], gt = a.gt_contact, gap = a[key + '_gap'];
     let tp = 0, fp = 0, fn = 0, gtCount = 0, predCount = 0, valid = 0;
     for (let i = 0; i < 424; i++) {
@@ -112,9 +112,8 @@ class Viewer {
     (this.context || []).forEach((mesh, j) => { const P = a.ctx_poses, o = (j * n + f) * 12;
       mesh.matrix.set(P[o], P[o + 1], P[o + 2], P[o + 3], P[o + 4], P[o + 5], P[o + 6], P[o + 7], P[o + 8], P[o + 9], P[o + 10], P[o + 11], 0, 0, 0, 1); mesh.matrixWorldNeedsUpdate = true; });
     this.trailMesh.geometry.attributes.position.array.set(a.centers.subarray(k * n * 3, (k + 1) * n * 3)); this.trailMesh.geometry.attributes.position.needsUpdate = true; this.trailMesh.visible = state.trail;
-    const label = k === 0 ? 'coarse' : 'tactflow';
-    $(label + '-count').textContent = state.reference ? `contact ${predCount} / GT ${gtCount}` : `contact vertices ${predCount}`;
-    $(label + '-f1').textContent = !state.reference ? '' : valid ? `frame F1 ${(100 * 2 * tp / Math.max(1, 2 * tp + fp + fn)).toFixed(1)}%` : 'no label';
+    $(key + '-count').textContent = state.reference ? `contact ${predCount} / GT ${gtCount}` : `contact vertices ${predCount}`;
+    $(key + '-f1').textContent = !state.reference ? '' : valid ? `frame F1 ${(100 * 2 * tp / Math.max(1, 2 * tp + fp + fn)).toFixed(1)}%` : 'no label';
     this.render();
   }
 }
@@ -162,9 +161,9 @@ class GroundTruthViewer extends Viewer {
 }
 
 // Catalog entries may rename the two estimate views and may come without ground truth (our own recordings).
-const DEFAULT_LABELS = {coarse:['Coarse', 'HACO contact · initial pose'], tactflow:['CoGeFlow', 'joint refinement · hand fixed']};
+const DEFAULT_LABELS = {coarse:['Coarse', 'HACO contact · initial pose'], cogeflow:['CoGeFlow', 'joint refinement · hand fixed']};
 function applyLabels(entry) {
-  for (const key of ['coarse', 'tactflow']) {
+  for (const key of METHODS) {
     const [title, note] = (entry.labels && entry.labels[key]) || DEFAULT_LABELS[key], head = $('view-' + key).closest('.card').querySelector('.card-head');
     head.querySelector('h3').textContent = title; head.querySelector('.note').textContent = note;
   }
@@ -209,18 +208,26 @@ async function loadClip(entry) {
   const video = $('rgb-video'); video.removeAttribute('src'); video.load();
   for (const v of viewers) { v.group.visible = false; v.render(); }
   $('play').disabled = true; $('timeline').disabled = true; renderList();
-  $('clip-title').textContent = entry.object_name + ' — ' + entry.task; $('clip-meta').textContent = entry.ground_truth === false ? `Self-recorded · ${entry.frames} frames · no ground truth · ${(entry.model || '').replaceAll('TactFlow', 'CoGeFlow')}` : `${entry.dataset === 'OakInk2_1' ? 'OakInk2' : entry.dataset} · ${entry.id} · ${entry.frames} frames · out of domain`;
+  $('clip-title').textContent = entry.object_name + ' — ' + entry.task; $('clip-meta').textContent = entry.ground_truth === false ? `Self-recorded · ${entry.frames} frames · no ground truth · ${entry.model_description || entry.model}` : `${entry.dataset === 'OakInk2_1' ? 'OakInk2' : entry.dataset} · ${entry.id} · ${entry.frames} frames · out of domain`;
   document.body.classList.toggle('marker-clip', entry.id === 'self_write');
   applyLabels(entry);
   setStatus(`loading ${entry.frames} frames (${((entry.bytes + (entry.reference_bytes || 0)) / 1048576).toFixed(1)} MB)…`);
   try {
     const {signal} = controller;
     const [data, reference, board] = await Promise.all([
-      decode(entry.url, signal),
+      decode(entry.url + '?v=' + entry.geometry_sha256.slice(0, 12), signal),
       entry.reference_url ? decode(entry.reference_url, signal) : null,
       entry.id === 'self_write' ? loadBoard(signal) : null
     ]);
     if (ticket !== state.request) return;
+    const {meta, a} = data;
+    if (meta.id !== entry.id || meta.frames !== entry.frames ||
+        meta.methods?.length !== METHODS.length ||
+        METHODS.some((key, i) => meta.methods[i] !== key ||
+          a[key + '_contact']?.length !== meta.frames * 424 ||
+          a[key + '_prob']?.length !== meta.frames * 424)) {
+      throw Error('Clip data do not match the catalog. Refresh the viewer.');
+    }
     if (reference && reference.meta.frames !== data.meta.frames) throw Error('reference and prediction do not match');
     if (board) attachBoard(data, board);
     state.data = data; state.reference = reference; state.frame = 0; pausedByUser = false;
@@ -239,15 +246,15 @@ async function loadClip(entry) {
 function handPoints(f, out) {
   // hand vertices at frame f (CoGeFlow view when present), subsampled; empty box when the hand is missing
   const {a, meta:m} = state.data, p = new THREE.Vector3(), w = new THREE.Vector3();
-  const tf = !!a.hand_rel_tf, rel = tf ? a.hand_rel_tf : a.hand_rel, st = tf ? m.hand_quantization_step_tf_m : m.hand_quantization_step_m;
-  if (!a.hand_valid || a.hand_valid[f]) { w.fromArray(tf ? a.wrist_tf : a.wrist, f * 3); for (let i = 0; i < 778; i += 5) { p.fromArray(rel, (f * 778 + i) * 3).multiplyScalar(st).add(w); out.expandByPoint(p); } }
+  const refinedHand = !!a.cogeflow_hand_rel, rel = refinedHand ? a.cogeflow_hand_rel : a.hand_rel, st = refinedHand ? m.cogeflow_hand_quantization_step_m : m.hand_quantization_step_m;
+  if (!a.hand_valid || a.hand_valid[f]) { w.fromArray(refinedHand ? a.cogeflow_wrist : a.wrist, f * 3); for (let i = 0; i < 778; i += 5) { p.fromArray(rel, (f * 778 + i) * 3).multiplyScalar(st).add(w); out.expandByPoint(p); } }
   return out;
 }
 
 function sceneBox() {
   // whole clip: hands of both views, both object paths, context objects (whiteboard, holder, ...)
   const {a, meta:m} = state.data, n = m.frames, step = Math.max(1, Math.floor(n / 48)), box = new THREE.Box3(), p = new THREE.Vector3(), w = new THREE.Vector3();
-  const hands = [[a.hand_rel, a.wrist, m.hand_quantization_step_m]]; if (a.hand_rel_tf) hands.push([a.hand_rel_tf, a.wrist_tf, m.hand_quantization_step_tf_m]);
+  const hands = [[a.hand_rel, a.wrist, m.hand_quantization_step_m]]; if (a.cogeflow_hand_rel) hands.push([a.cogeflow_hand_rel, a.cogeflow_wrist, m.cogeflow_hand_quantization_step_m]);
   const ov = a.object_vertices, os = Math.max(3, 3 * Math.floor(ov.length / 3 / 200));
   for (let f = 0; f < n; f += step) {
     if (!a.hand_valid || a.hand_valid[f]) for (const [rel, wr, st] of hands) { w.fromArray(wr, f * 3); for (let i = 0; i < 778; i += 7) { p.fromArray(rel, (f * 778 + i) * 3).multiplyScalar(st).add(w); box.expandByPoint(p); } }
@@ -381,7 +388,17 @@ function tick() {
 }
 
 let curves = [];
-function computeCurves() { const {a, meta:m} = state.data; curves = ['gt_contact', 'coarse_contact', 's600_contact'].map(key => Array.from({length:m.frames}, (_, f) => { let n = 0; for (let i = 0; i < 424; i++) n += a[key][f * 424 + i] === 1; return n; })); }
+function computeCurves() {
+  const {a, meta} = state.data;
+  curves = ['gt', ...METHODS].map(key => {
+    const contact = a[key + '_contact'];
+    return Array.from({length:meta.frames}, (_, frame) => {
+      let count = 0;
+      for (let i = 0; i < 424; i++) count += contact[frame * 424 + i] === 1;
+      return count;
+    });
+  });
+}
 function drawChart() {
   if (!curves.length || !state.data) return; const canvas = $('chart'), w = canvas.clientWidth, h = 64, dpr = Math.min(2, devicePixelRatio);
   canvas.width = w * dpr; canvas.height = h * dpr; const c = canvas.getContext('2d'); c.scale(dpr, dpr); c.clearRect(0, 0, w, h);
@@ -423,7 +440,7 @@ function bindControls() {
 
 async function boot() {
   try {
-    viewers.push(new Viewer('view-coarse', METHOD.coarse), new Viewer('view-tactflow', METHOD.tactflow), new GroundTruthViewer('view-gt', 3));
+    viewers.push(...METHODS.map((key, i) => new Viewer('view-' + key, i)), new GroundTruthViewer('view-gt', METHODS.length));
     bindVideo(); bindControls(); updateMode('pred');
     const params = new URLSearchParams(document.documentElement.dataset.viewerQuery || location.search);
     if (params.get('embed') === '1') document.body.classList.add('embed');
@@ -433,7 +450,7 @@ async function boot() {
       document.querySelector('.side-foot').textContent = 'Metres, camera coordinates (X right, Y down, Z forward). Predicted contact: probability > 0.52.';
     }
     if (params.get('set') === 'self') { const sh = document.querySelector('.side-head'); if (sh) { sh.querySelector('.eyebrow').textContent = 'Our recordings'; const p = sh.querySelector('p'); if (p) p.textContent = 'Four self-recorded videos with synchronized RGB and 3D estimates. Both views share the same camera and scene objects. These recordings have no ground truth.'; } }
-    const r = await fetch(catalogUrl); if (!r.ok) throw Error('clip catalog not found');
+    const r = await fetch(catalogUrl + new URL(import.meta.url).search); if (!r.ok) throw Error('clip catalog not found');
     state.catalog = await r.json(); renderList();
     const wanted = params.get('clip');
     const first = state.catalog.clips.find(x => x.id === wanted) || state.catalog.clips[0];

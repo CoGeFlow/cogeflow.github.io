@@ -77,14 +77,14 @@
 <section id="demo" class="section">
   <h2>Interactive 4D demo</h2>
   <p class="intro">Ten out-of-domain clips from TACO and OakInk2. The RGB input, the coarse estimate (HACO contact on the initial object pose), the CoGeFlow refinement and the dataset ground truth share one timeline and one camera; drag any 3D view and the others follow. Colour the hand by predicted contact probability, by ground-truth contact, or by error type. <a href="viewer/" target="_blank" rel="noopener">Open the viewer in its own tab ↗</a></p>
-  <div class="frame-wrap"><iframe src="viewer/index.html" title="CoGeFlow interactive 4D viewer" loading="lazy" allow="autoplay; fullscreen"></iframe></div>
+  <div class="frame-wrap"><iframe src="viewer/index.html?v=31fee6e8862c" title="CoGeFlow interactive 4D viewer" loading="lazy" allow="autoplay; fullscreen"></iframe></div>
   <p class="note">Clips are loaded on demand (3–6 MB each). The full 200-clip observatory with ICP diagnostics is available on request.</p>
 </section>
 
 <section id="recordings" class="section">
   <h2>Our recordings: 4D contact and geometry</h2>
   <p class="intro">Four videos we recorded ourselves, processed by the same pipeline as the robot demonstrations below. The RGB input, the coarse estimate (HACO contact on the silhouette-tracked object) and CoGeFlow share one timeline. The linked cameras follow the hand. The box, receiving cup and pen holder use silhouette tracks. In the Marker clip, both views share an illustrative whiteboard aligned to the CoGeFlow pen tip. These recordings have no ground truth. Switch between the hand–object gap and predicted contact probability to inspect the interaction. <a href="viewer/index.html?set=self" target="_blank" rel="noopener">Open our recordings in a separate tab ↗</a></p>
-  <div class="frame-wrap"><iframe src="viewer/index.html?set=self" title="CoGeFlow 4D viewer: our recordings" loading="lazy" allow="autoplay; fullscreen"></iframe></div>
+  <div class="frame-wrap"><iframe src="viewer/index.html?v=31fee6e8862c&amp;set=self" title="CoGeFlow 4D viewer: our recordings" loading="lazy" allow="autoplay; fullscreen"></iframe></div>
 </section>
 
 <section id="results" class="section">
@@ -223,6 +223,6 @@
 </main>
 <footer class="foot"><div class="wrap">Datasets: TACO, OakInk2 (evaluation, out of domain); DexYCB, ARCTIC, H2O, HOI4D, HOT3D (training). The interactive viewer is built with Three.js.</div></footer>
 <script src="showcase-data.js"></script>
-<script src="main.js"></script>
+<script src="main.js?v=cd1d7e60408b"></script>
 </body>
 </html>

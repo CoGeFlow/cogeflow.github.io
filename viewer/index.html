@@ -4,7 +4,7 @@
   <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <title>CoGeFlow · 4D viewer</title>
   <meta name="description" content="Synchronized RGB, coarse, CoGeFlow and ground-truth hand–object geometry with per-vertex contact, on out-of-domain TACO and OakInk2 clips.">
-  <link rel="stylesheet" href="viewer.css?v=marker-board-2">
+  <link rel="stylesheet" href="viewer.css?v=c6c3fc3d145f">
 </head>
 <body>
 <div class="app">
@@ -27,7 +27,7 @@
     <section class="grid" aria-label="synchronized views">
       <article class="card"><div class="card-head"><span class="num">A</span><h3>RGB input</h3><span class="note">monocular video</span></div><div class="viewport"><video id="rgb-video" muted playsinline loop preload="auto"></video></div><div class="card-foot"><span>drives the timeline</span><span></span></div></article>
       <article class="card"><div class="card-head"><span class="num">B</span><h3>Coarse</h3><span class="note">HACO contact · initial pose</span></div><div id="view-coarse" class="viewport"></div><div class="card-foot"><span id="coarse-count">—</span><span id="coarse-f1">—</span></div></article>
-      <article class="card ours"><div class="card-head"><span class="num">C</span><h3>CoGeFlow</h3><span class="note">joint refinement · hand fixed</span></div><div id="view-tactflow" class="viewport"></div><div class="card-foot"><span id="tactflow-count">—</span><span id="tactflow-f1">—</span></div></article>
+      <article class="card cogeflow"><div class="card-head"><span class="num">C</span><h3>CoGeFlow</h3><span class="note">joint refinement · hand fixed</span></div><div id="view-cogeflow" class="viewport"></div><div class="card-foot"><span id="cogeflow-count">—</span><span id="cogeflow-f1">—</span></div></article>
       <article class="card"><div class="card-head"><span class="num">D</span><h3>Ground truth</h3><span class="note">dataset 4D annotation</span></div><div id="view-gt" class="viewport"><div class="na-msg">No ground truth exists for this recording.<br>Only the estimates are shown.</div></div><div class="card-foot"><span id="gt-count">—</span><span id="gt-f1">—</span></div></article>
     </section>
     <section class="transport" aria-label="playback">
@@ -36,10 +36,10 @@
       <span id="time-label" class="mono">0.00 s · frame 0</span>
       <select id="speed" aria-label="speed"><option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select>
     </section>
-    <section class="chart-wrap"><div class="chart-head"><span>contact vertices per frame</span><span><span class="gt-key"><i class="k gt"></i>GT </span><i class="k coarse"></i>coarse <i class="k ours"></i>CoGeFlow</span></div><canvas id="chart" height="64" aria-label="contact count over time"></canvas></section>
+    <section class="chart-wrap"><div class="chart-head"><span>contact vertices per frame</span><span><span class="gt-key"><i class="k gt"></i>GT </span><i class="k coarse"></i>coarse <i class="k cogeflow"></i>CoGeFlow</span></div><canvas id="chart" height="64" aria-label="contact count over time"></canvas></section>
   </main>
 </div>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
-<script type="module" src="./viewer.js?v=marker-board-2"></script>
+<script type="module" src="./viewer.js?v=2b82766d6795"></script>
 </body>
 </html>

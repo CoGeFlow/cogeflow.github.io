@@ -113,17 +113,17 @@
     const cap1 = s => s.charAt(0).toUpperCase() + s.slice(1);
     const load = () => {
       if (!iframe) { iframe = el('iframe'); iframe.title = 'CoGeFlow 4D viewer: our recordings'; iframe.setAttribute('allow', 'autoplay; fullscreen'); frame.appendChild(iframe); ph.hidden = true; }
-      iframe.src = 'viewer/index.html?set=self&embed=1&clip=' + encodeURIComponent(current.id);
+      iframe.src = 'viewer/index.html?v=31fee6e8862c&set=self&embed=1&clip=' + encodeURIComponent(current.id);
     };
     const select = (c, open) => {
       current = c;
       for (const b of picker.children) b.setAttribute('aria-selected', b.dataset.id === c.id ? 'true' : 'false');
-      cap.innerHTML = '<b>' + esc(cap1(c.task)) + '.</b> ' + esc(c.caption) + ' <span class="tag">' + esc(c.model.replaceAll('TactFlow', 'CoGeFlow')) + '</span>';
+      cap.innerHTML = '<b>' + esc(cap1(c.task)) + '.</b> ' + esc(c.caption) + ' <span class="tag">' + esc(c.model_description || c.model) + '</span>';
       document.getElementById('rec-ph-img').src = c.thumbnail.replace(/^data/, 'viewer/data');
       document.getElementById('rec-ph-size').textContent = c.frames + ' frames · ' + ((c.bytes) / 1048576).toFixed(1) + ' MB of geometry';
       if (open || iframe) load();
     };
-    fetch('viewer/data/self/catalog.json').then(r => r.json()).then(cat => {
+    fetch('viewer/data/self/catalog.json?v=e6aa7786f078').then(r => r.json()).then(cat => {
       clips = cat.clips;
       for (const c of clips) {
         const b = el('button', 'rec-card', '<img src="' + esc(c.thumbnail.replace(/^data/, 'viewer/data')) + '" alt="" loading="lazy"><span><b>' + esc(cap1(c.task)) + '</b><small>' + c.frames + ' frames</small></span>');
